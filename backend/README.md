@@ -101,3 +101,7 @@ A organização conectada possui projetos separados para `thiagocanali-hub`, `mo
 ## Lote de proteção HTTP — 29/11/2026
 
 Rotas exatas com UUID válido, rejeição de JSON não objeto, mensagens de validação genéricas e descarte de conexão quando rollback falha. Testes de regressão adicionados. O pool deve implementar a semântica node-postgres `release(true)` para destruir a conexão. CI pendente; sem deploy ou alteração de banco real. Rollback do lote: reverter a PR antes de qualquer implantação. Próximo: autenticação verificável e mapeamento de identidade Firebase/UUID, com testes de revogação e isolamento.
+
+## Firebase identity adapter
+
+Use `createFirebaseMedicationHandler({ pool, identityPool, firebaseAuth })` with a trusted server-side Firebase Admin Auth instance. The adapter calls `verifyIdToken(token, true)` and resolves the verified UID through `firebase_identities`; it never maps by email or accepts a client account UUID. Provision mappings administratively. Identity pool must have SELECT only on the mapping table; medication pool must not have that grant. Separate pools alone do not prove separate database roles. Migration 0003 is tested in disposable CI only. Before deployment, configure actual roles, verify permissions, install/configure Firebase Admin and pg, test real tokens and revocation, and implement rate limits. Rollback before deployment: revert this change set; after migration, retain mappings until a reviewed data retention plan exists. No live database or Firebase configuration changed.
