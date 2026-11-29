@@ -97,3 +97,7 @@ A organização conectada possui projetos separados para `thiagocanali-hub`, `mo
 - Detectado desvio de branch: `backend/src/http.cjs` e `backend/tests/http.test.cjs` haviam sido criados inadvertidamente em `flutcode`, e não na branch de feature. Os arquivos foram adicionados também à branch `feat/neon-schema-foundation`, com mensagens de erro mais informativas para diagnosticar a próxima execução.
 - **Não houve reversão nem modificação destrutiva da branch base.** Revisar posteriormente os commits de `flutcode` para evitar duplicação ao integrar a PR.
 - Próxima ação: consultar a CI do HEAD `edc91d63`, analisar o corpo do erro 422, corrigir e executar novamente. Não declarar testes aprovados sem confirmação.
+
+## Lote de proteção HTTP — 29/11/2026
+
+Rotas exatas com UUID válido, rejeição de JSON não objeto, mensagens de validação genéricas e descarte de conexão quando rollback falha. Testes de regressão adicionados. O pool deve implementar a semântica node-postgres `release(true)` para destruir a conexão. CI pendente; sem deploy ou alteração de banco real. Rollback do lote: reverter a PR antes de qualquer implantação. Próximo: autenticação verificável e mapeamento de identidade Firebase/UUID, com testes de revogação e isolamento.
