@@ -53,3 +53,26 @@ test('POST rejects invalid names and never accepts account ID from body', async 
   const insert = pool.calls.find(c => c.sql.startsWith('INSERT'));
   assert.equal(insert.params[1], account);
 });
+
+test('unknown routes do not authenticate or access the database', async () => {
+  const pool = poolStub();
+  let calls = 0;
+  await withServer(createMedicationHandler({ pool, authenticate: async () => { calls++; return null; } }), async base => {
+    for (const path of ['/api/v1/medications-extra', '/api/v1/medications/not-a-uuid']) {
+      assert.equal((await fetch(base + path)).status, 404);
+    }
+  });
+  assert.equal(calls, 0);
+  assert.equal(pool.calls.length, 0);
+});
+test('rejects malformed and non-object JSON without database access', async () => {
+  const pool = poolStub();
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  await withServer(createMedicationHandler({ pool, authenticate: async () => ({ accountId }) }), async base => {
+    for (const body of ['null', '[]', '123', '{']) {
+      const response = await fetch(base + '/api/v1/medications', { method: 'POST', body });
+      assert.equal(response.status, 400);
+    }
+  });
+  assert.equal(pool.calls.length, 0);
+});
