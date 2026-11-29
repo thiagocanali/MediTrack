@@ -15,7 +15,7 @@ async function readJson(req, limit = 8192) {
     }
   }
   if (!raw) return {};
-  try { return JSON.parse(raw); }
+  try { const body = JSON.parse(raw); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected object'); return body; }
   catch { const error = new Error('Invalid JSON'); error.status = 400; throw error; }
 }
 
@@ -25,10 +25,11 @@ function createMedicationHandler({ pool, authenticate }) {
   if (!pool || typeof authenticate !== 'function') throw new TypeError('pool and authenticate are required');
   return async function handler(req, res) {
     try {
-      if (!req.url.startsWith('/api/v1/medications')) return send(res, 404, { error: { code: 'NOT_FOUND' } });
+      const url = new URL(req.url, 'http://localhost');
+      const match = url.pathname.match(/^\/api\/v1\/medications\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i);
+      if (url.pathname !== '/api/v1/medications' && !match) return send(res, 404, { error: { code: 'NOT_FOUND' } });
       const session = await authenticate(req);
       if (!session || typeof session.accountId !== 'string') return send(res, 401, { error: { code: 'UNAUTHENTICATED' } });
-      const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/api/v1/medications' && req.method === 'GET') {
         return send(res, 200, { items: await listMedications(pool, session.accountId) });
       }
@@ -37,7 +38,6 @@ function createMedicationHandler({ pool, authenticate }) {
         const item = await createMedication(pool, session.accountId, randomUUID(), body.name);
         return send(res, 201, item);
       }
-      const match = url.pathname.match(/^\/api\/v1\/medications\/([0-9a-f-]{36})$/i);
       if (match && req.method === 'PATCH') {
         const body = await readJson(req);
         const item = await renameMedication(pool, session.accountId, match[1], body.name);
@@ -46,7 +46,7 @@ function createMedicationHandler({ pool, authenticate }) {
       return send(res, 405, { error: { code: 'METHOD_NOT_ALLOWED' } });
     } catch (error) {
       if (error.status) return send(res, error.status, { error: { code: error.status === 413 ? 'BODY_TOO_LARGE' : 'INVALID_REQUEST' } });
-      if (error instanceof TypeError || error instanceof RangeError) return send(res, 422, { error: { code: 'VALIDATION_ERROR', message: error.message } });
+      if (error instanceof TypeError || error instanceof RangeError) return send(res, 422, { error: { code: 'VALIDATION_ERROR', message: 'Invalid medication request' } });
       if (error.code === '23505') return send(res, 409, { error: { code: 'CONFLICT' } });
       // Do not leak database or authentication internals.
       return send(res, 500, { error: { code: 'INTERNAL_ERROR' } });
