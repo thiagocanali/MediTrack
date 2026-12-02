@@ -88,3 +88,18 @@ test('authentication provider outage returns safe 503 and never queries medicati
   });
   assert.equal(pool.calls.length, 0);
 });
+
+test('rejects oversized UTF-8 HTTP payloads before invoking persistence', async () => {
+  const pool = poolStub();
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  await withServer(createMedicationHandler({ pool, authenticate: async () => ({ accountId }) }), async base => {
+    const payload = JSON.stringify({ name: 'é'.repeat(5000) });
+    assert.ok(Buffer.byteLength(payload) > 8192);
+    const response = await fetch(base + '/api/v1/medications', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
+    });
+    assert.equal(response.status, 413);
+    assert.deepEqual(await response.json(), { error: { code: 'BODY_TOO_LARGE' } });
+  });
+  assert.equal(pool.calls.length, 0);
+});

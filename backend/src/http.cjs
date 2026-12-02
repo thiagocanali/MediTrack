@@ -8,14 +8,18 @@ function send(res, status, body) {
   res.end(body === undefined ? '' : JSON.stringify(body));
 }
 async function readJson(req, limit = 8192) {
-  let raw = '';
+  const chunks = [];
+  let bytes = 0;
   for await (const chunk of req) {
-    raw += chunk;
-    if (Buffer.byteLength(raw) > limit) {
+    const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += data.byteLength;
+    if (bytes > limit) {
       const error = new Error('Request body too large'); error.status = 413; throw error;
     }
+    chunks.push(data);
   }
-  if (!raw) return {};
+  if (!bytes) return {};
+  const raw = Buffer.concat(chunks, bytes).toString('utf8');
   try { const body = JSON.parse(raw); if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Expected object'); return body; }
   catch { const error = new Error('Invalid JSON'); error.status = 400; throw error; }
 }
