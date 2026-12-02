@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const { listMedications, createMedication, renameMedication } = require('./medications.cjs');
+const { AuthenticationUnavailable } = require('./auth.cjs');
 
 function send(res, status, body) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -45,6 +46,7 @@ function createMedicationHandler({ pool, authenticate }) {
       }
       return send(res, 405, { error: { code: 'METHOD_NOT_ALLOWED' } });
     } catch (error) {
+      if (error instanceof AuthenticationUnavailable) return send(res, 503, { error: { code: 'AUTH_UNAVAILABLE' } });
       if (error.status) return send(res, error.status, { error: { code: error.status === 413 ? 'BODY_TOO_LARGE' : 'INVALID_REQUEST' } });
       if (error instanceof TypeError || error instanceof RangeError) return send(res, 422, { error: { code: 'VALIDATION_ERROR', message: 'Invalid medication request' } });
       if (error.code === '23505') return send(res, 409, { error: { code: 'CONFLICT' } });

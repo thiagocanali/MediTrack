@@ -26,3 +26,17 @@ test('unmapped accounts are rejected and infrastructure errors propagate', async
   for (const value of [null, 'invalid']) assert.equal(await createFirebaseAuthenticator({ firebaseAuth, resolveAccount: async () => value })(request), null);
   await assert.rejects(createFirebaseAuthenticator({ firebaseAuth, resolveAccount: async () => { throw new Error('unavailable'); } })(request), /unavailable/);
 });
+
+test('provider and identity outages fail closed without exposing details', async () => {
+  const providerError = Object.assign(new Error('secret upstream details'), { code: 'auth/internal-error' });
+  const failedProvider = createFirebaseAuthenticator({
+    firebaseAuth: { verifyIdToken: async () => { throw providerError; } },
+    resolveAccount: async () => assert.fail('unexpected identity lookup'),
+  });
+  await assert.rejects(failedProvider(request), error => error?.name === 'Error' && error.message === 'Authentication unavailable');
+  const failedIdentity = createFirebaseAuthenticator({
+    firebaseAuth: { verifyIdToken: async () => ({ uid: 'firebase-user' }) },
+    resolveAccount: async () => { throw new Error('secret database details'); },
+  });
+  await assert.rejects(failedIdentity(request), error => error?.message === 'Authentication unavailable');
+});

@@ -76,3 +76,15 @@ test('rejects malformed and non-object JSON without database access', async () =
   });
   assert.equal(pool.calls.length, 0);
 });
+
+test('authentication provider outage returns safe 503 and never queries medications', async () => {
+  const { AuthenticationUnavailable } = require('../src/auth.cjs');
+  const pool = poolStub();
+  await withServer(createMedicationHandler({ pool, authenticate: async () => { throw new AuthenticationUnavailable(); } }), async base => {
+    const response = await fetch(base + '/api/v1/medications');
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: { code: 'AUTH_UNAVAILABLE' } });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  });
+  assert.equal(pool.calls.length, 0);
+});
