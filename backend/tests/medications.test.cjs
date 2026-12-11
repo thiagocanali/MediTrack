@@ -54,3 +54,17 @@ test('create and rename queries scope account and use parameters', async () => {
   assert.deepEqual(writes[1].params, [med, alice, 'Updated']);
   assert.match(writes[1].sql, /user_id=\$2/);
 });
+
+test('discards a connection when rollback fails', async () => {
+  let discarded;
+  const pool = { connect: async () => ({
+    async query(sql) {
+      if (sql === 'ROLLBACK') throw new Error('rollback failed');
+      if (sql.startsWith('INSERT')) throw new Error('original failure');
+      return { rows: [] };
+    },
+    release(destroy) { discarded = destroy; },
+  }) };
+  await assert.rejects(createMedication(pool, alice, med, 'Test'), /original failure/);
+  assert.equal(discarded, true);
+});

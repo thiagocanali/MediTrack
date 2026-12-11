@@ -21,6 +21,7 @@ async function withAccount(pool, accountId, work) {
   validateAccountId(accountId);
   const client = await pool.connect();
   let began = false;
+  let discard = false;
   try {
     await client.query('BEGIN');
     began = true;
@@ -31,11 +32,11 @@ async function withAccount(pool, accountId, work) {
     return result;
   } catch (error) {
     if (began) {
-      try { await client.query('ROLLBACK'); } catch { /* retain original error */ }
+      try { await client.query('ROLLBACK'); } catch { discard = true; }
     }
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 async function listMedications(pool, accountId) {
